@@ -7,19 +7,24 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
       - name: Configure
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Build VST3
         run: cmake --build build --config Release --target protein_VST3 --parallel 4
       - name: Package VST3
         shell: pwsh
         run: |
-          $vst = Get-ChildItem -Path build -Directory -Recurse -Filter "protein.vst3" | Select-Object -First 1
-          if (-not $vst) { throw 'protein.vst3 directory not found' }
-          Compress-Archive -Path $vst.FullName -DestinationPath protein-windows-vst3.zip -Force
+          $bundle = 'build/protein_artefacts/Release/VST3/protein.vst3'
+          $binary = Get-Item "$bundle/Contents/x86_64-win/protein.vst3" -ErrorAction Stop
+          if ($binary.Length -eq 0) { throw 'Empty VST3 binary' }
+          New-Item -ItemType Directory -Path dist
+          Copy-Item $bundle -Destination dist -Recurse
       - uses: actions/upload-artifact@v4
         with:
           name: protein-windows-vst3
-          path: protein-windows-vst3.zip
+          path: dist/
+          if-no-files-found: error
